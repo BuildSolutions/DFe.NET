@@ -30,26 +30,28 @@ namespace NFe.BLL
             // processo inteiro, entao dois emitentes (ou duas threads) montando nota ao
             // mesmo tempo sobrescreviam certificado, UF e diretorios um do outro, e a
             // nota saia assinada com o certificado do emitente errado.
-            _cfgServico = new ConfiguracaoServico();
-            _cfgServico.TimeOut = 45000;
-            _cfgServico.cUF = Emitente.Pessoa.Endereco.MunicipioEstadoSigla.GetValueOrDefault();
+            _cfgServico = new ConfiguracaoServico
+            {
+                TimeOut = 45000,
+                cUF = Emitente.Pessoa.Endereco.MunicipioEstadoSigla.GetValueOrDefault(),
 
 #if DEBUG
-            _cfgServico.tpAmb = TipoAmbiente.Homologacao;
+                tpAmb = TipoAmbiente.Homologacao,
 #else
                         
-            _cfgServico.tpAmb = TipoAmbiente.Producao;
+                tpAmb = TipoAmbiente.Producao
 #endif
-            //_cfgServico.tpAmb = TipoAmbiente.Producao;
-            _cfgServico.tpEmis = TipoEmissao.teNormal;
-            _cfgServico.ModeloDocumento = modeloDocumento;
-            _cfgServico.VersaoLayout = VersaoServico.Versao400;
-            _cfgServico.ProtocoloDeSeguranca = SecurityProtocolType.Tls12;
-            _cfgServico.SalvarXmlServicos = true;
-            _cfgServico.DiretorioSalvarXml = Emitente.DiretorioSalvarXML;
-            //_cfgServico.CarregaVersoes400();
-            _cfgServico.DiretorioSchemas = Emitente.DiretorioSchemas;
-            _cfgServico.Certificado = Emitente.Certificado;
+                //tpAmb = TipoAmbiente.Producao,
+                tpEmis = TipoEmissao.teNormal,
+                ModeloDocumento = modeloDocumento,
+                VersaoLayout = VersaoServico.Versao400,
+                ProtocoloDeSeguranca = SecurityProtocolType.Tls12,
+                SalvarXmlServicos = true,
+                DiretorioSalvarXml = Emitente.DiretorioSalvarXML,
+                //_cfgServico.CarregaVersoes400();
+                DiretorioSchemas = Emitente.DiretorioSchemas,
+                Certificado = Emitente.Certificado
+            };
 
             PublicarNoSingleton();
         }
