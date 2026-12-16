@@ -33,6 +33,7 @@ namespace NFe.Utils
         TEMP,
         GERADOS,
         CARTACORRECAO,
+        EVENTOS,
         LOTES,
         SUFRAMA
     }

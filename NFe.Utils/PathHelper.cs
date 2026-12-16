@@ -52,6 +52,10 @@ namespace NFe.Utils
                     return Path.Combine(configuracaoServico.DiretorioSalvarXml, "Processados");
                 case EFolderType.CANCELADA:
                     return Path.Combine(configuracaoServico.DiretorioSalvarXml, "Cancelados");
+                case EFolderType.EVENTOS:
+                    // Os demais eventos (RTC, manifestacao, entrega, conciliacao) nao tinham pasta:
+                    // CARTACORRECAO e CANCELADA existem porque o contador ja os esperava separados.
+                    return Path.Combine(configuracaoServico.DiretorioSalvarXml, "Eventos");
                 case EFolderType.GERADOS:
                     return Path.Combine(configuracaoServico.DiretorioSalvarXml, "Gerados");
                 case EFolderType.LOTES:
@@ -92,6 +96,7 @@ namespace NFe.Utils
                     nomeArquivoXML = nomeArquivo;
                     break;
                 case EFolderType.CARTACORRECAO:
+                case EFolderType.EVENTOS:
                     nomeArquivoXML = $"{nomeArquivo.RetornaNumeros()}-procEventoNFe";
                     break;
                 case EFolderType.SUFRAMA:

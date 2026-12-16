@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using DFe.Utils;
 using NFe.BLL.Configuracao.Entidades;
 using NFe.Classes.Servicos.Consulta;
+using NFe.Classes.Servicos.Evento;
 using NFe.Classes.Servicos.ConsultaCadastro;
 using NFe.Classes.Servicos.DistribuicaoDFe;
 using NFe.Classes.Servicos.Inutilizacao;
@@ -32,6 +34,15 @@ namespace NFe.BLL
                 _servicosNFe = value;
             }
         }
+
+        /// <summary>
+        ///     A MESMA configuracao que veio pelo construtor, exposta para leitura: o consumidor precisa
+        ///     dela para salvar o XML em disco (<see cref="NFe.Utils.PathHelper"/>) sem receber a
+        ///     configuracao por um segundo caminho, que poderia divergir desta.
+        ///     <para>E um getter de expressao, nao um campo: devolve a referencia do <c>_cfgServico</c>,
+        ///     sem criar instancia nenhuma.</para>
+        /// </summary>
+        public ConfiguracaoServico CfgServico => _cfgServico;
 
         public OperacoesNFe(ConfiguracaoServico cfgServico)
         {
@@ -142,73 +153,333 @@ namespace NFe.BLL
         /// <summary>
         ///     Envia um evento do tipo "Cancelamento"
         /// </summary>
-        /// <returns>Retorna um objeto da classe <see cref="RetornoRecepcaoEvento"/> com o retorno do serviço <see cref="RecepcaoEvento"/></returns>
+        /// <returns>Retorna um objeto da classe <see cref="RetornoRecepcaoEvento"/> com o retorno do serviço <see cref="RecepcaoEventoGenerico"/></returns>
         public RetornoRecepcaoEvento RecepcaoEventoCancelamento(int idlote, int sequenciaEvento, string protocoloCancelamento,
             string chaveNFe, string correcao, string cpfcnpj, out string erro)
         {
-            return RecepcaoEvento(NFeTipoEvento.TeNfeCancelamento,
-            idlote, sequenciaEvento, chaveNFe,
-            correcao, cpfcnpj, out erro, protocoloCancelamento);
+            return RecepcaoEventoGenerico(new EventoRequisicao
+            {
+                IdLote = idlote,
+                SequenciaEvento = sequenciaEvento,
+                ChaveAcesso = chaveNFe,
+                CpfCnpjAutor = cpfcnpj,
+                CodigoEvento = NFeTipoEvento.TeNfeCancelamento,
+                Justificativa = correcao,
+                ProtocoloEvento = protocoloCancelamento
+            }, out erro);
         }
 
         /// <summary>
         ///     Envia um evento do tipo "Carta de Correção"
         /// </summary>
-        /// <returns>Retorna um objeto da classe <see cref="RetornoRecepcaoEvento"/> com o retorno do serviço <see cref="RecepcaoEvento"/></returns>
+        /// <returns>Retorna um objeto da classe <see cref="RetornoRecepcaoEvento"/> com o retorno do serviço <see cref="RecepcaoEventoGenerico"/></returns>
         public RetornoRecepcaoEvento RecepcaoEventoCartaCorrecao(int idlote, int sequenciaEvento,
             string chaveNFe, string correcao, string cpfcnpj, out string erro)
         {
-            return RecepcaoEvento(NFeTipoEvento.TeNfeCartaCorrecao,
-            idlote, sequenciaEvento, chaveNFe,
-            correcao, cpfcnpj, out erro);
+            return RecepcaoEventoGenerico(new EventoRequisicao
+            {
+                IdLote = idlote,
+                SequenciaEvento = sequenciaEvento,
+                ChaveAcesso = chaveNFe,
+                CpfCnpjAutor = cpfcnpj,
+                CodigoEvento = NFeTipoEvento.TeNfeCartaCorrecao,
+                Texto = correcao
+            }, out erro);
         }
 
+        /// <summary>
+        ///     Envia um evento de manifestação do destinatário (210200, 210210, 210220 e 210240).
+        /// </summary>
+        /// <remarks>
+        ///     O <paramref name="correcao"/> e a justificativa, que so o 210240 (Operacao nao Realizada)
+        ///     exige. A versao anterior deste metodo passava <c>null</c> fixo para o
+        ///     <c>NFe.Servicos</c> e descartava o argumento em silencio.
+        /// </remarks>
         public RetornoRecepcaoEvento RecepcaoEventoManifestoDestinatario(int idlote, NFeTipoEvento nfeTipoEventoManifestacaoDestinatario, int sequenciaEvento,
             string chaveNFe, string correcao, string cpfcnpj, out string erro)
         {
-            return RecepcaoEvento(nfeTipoEventoManifestacaoDestinatario,
-            idlote, sequenciaEvento, chaveNFe,
-            correcao, cpfcnpj, out erro);
+            return RecepcaoEventoGenerico(new EventoRequisicao
+            {
+                IdLote = idlote,
+                SequenciaEvento = sequenciaEvento,
+                ChaveAcesso = chaveNFe,
+                CpfCnpjAutor = cpfcnpj,
+                CodigoEvento = nfeTipoEventoManifestacaoDestinatario,
+                Justificativa = correcao
+            }, out erro);
         }
 
-        private RetornoRecepcaoEvento RecepcaoEvento(NFeTipoEvento tipoEvento, 
-            int idlote, int sequenciaEvento, string chaveNFe,
-            string correcao, string cpfcnpj, out string erro, string protocoloCancelamento = null)
+        /// <summary>
+        ///     Transmite qualquer evento do leiaute, escolhendo o metodo do <see cref="ServicosNFe"/> pelo
+        ///     <b>tpEvento</b> da requisicao.
+        ///     <para>E o UNICO ponto desta camada que escolhe metodo de evento. Ate 15/12/2026 existia um
+        ///     <c>RecepcaoEvento</c> privado que conhecia seis eventos e respondia "Servico nao
+        ///     configurado" para o resto: era ele a lista branca que prendia o sistema ao cancelamento, a
+        ///     carta de correcao e a manifestacao. Ele foi removido, e os tres metodos publicos de sempre
+        ///     (<see cref="RecepcaoEventoCancelamento"/>, <see cref="RecepcaoEventoCartaCorrecao"/> e
+        ///     <see cref="RecepcaoEventoManifestoDestinatario"/>) delegam para ca.</para>
+        ///     <para>Ate 16/12/2026 a escolha era pelo NOME do metodo, que o chamador guardava numa coluna
+        ///     de catalogo. O nome nao acrescentava nada: o tpEvento ja determina o metodo (a manifestacao
+        ///     do destinatario e o unico muitos-para-um, com quatro codigos no mesmo servico), e gravar
+        ///     nome de metodo C# na base do cliente fazia um <c>rename</c> aqui virar base errada, em
+        ///     silencio. Evento novo custa um <c>case</c> aqui, e nada mais.</para>
+        ///     <para>O codigo trafega como <see cref="NFeTipoEvento"/>, e nao como texto: os valores do enum
+        ///     SAO os numeros do leiaute (<c>TeNfeCartaCorrecao = 110110</c>), entao nao ha tabela de-para -
+        ///     so havia ida e volta por <c>string</c>, que o compilador nao conferia.</para>
+        /// </summary>
+        /// <param name="requisicao">O que o evento precisa; cada evento usa so o que lhe diz respeito.</param>
+        /// <returns>O retorno do servico, ou <c>null</c> com <paramref name="erro"/> preenchido.</returns>
+        public RetornoRecepcaoEvento RecepcaoEventoGenerico(EventoRequisicao requisicao, out string erro)
         {
             erro = string.Empty;
-            //var servicoNFe = new ServicosNFe(ConfiguracaoServico.Instancia);
-            RetornoRecepcaoEvento retornoConsulta;
 
-            switch (tipoEvento)
+            if (requisicao == null)
             {
-                case NFeTipoEvento.TeNfeCartaCorrecao:
-                    retornoConsulta = _servicosNFeInstancia.RecepcaoEventoCartaCorrecao(idlote, sequenciaEvento, chaveNFe, correcao, cpfcnpj);
-                    break;
-                case NFeTipoEvento.TeNfeCancelamento:
-                    retornoConsulta = _servicosNFeInstancia.RecepcaoEventoCancelamento(idlote, sequenciaEvento, protocoloCancelamento, chaveNFe, correcao, cpfcnpj);
-                    break;
-                //case NFeTipoEvento.TeNfeCancelamentoSubstituicao:
-                //    break;
-                case NFeTipoEvento.TeMdConfirmacaoDaOperacao:
-                case NFeTipoEvento.TeMdCienciaDaOperacao:
-                case NFeTipoEvento.TeMdDesconhecimentoDaOperacao:
-                case NFeTipoEvento.TeMdOperacaoNaoRealizada:
-                    retornoConsulta = _servicosNFeInstancia.RecepcaoEventoManifestacaoDestinatario(idlote, sequenciaEvento, chaveNFe, tipoEvento, cpfcnpj, null);
-                    break;
-                //    break;
-                //    break;
-                //    break;
-                default:
-                    erro = $"Serviço de não configurado.\r\n\r\nEntre em contato com o suporte técnico do sistema.";
-                    return null;
+                erro = "Requisicao do evento nao informada.";
+                return null;
             }
 
-            if (!ValidarRetornoEvento(retornoConsulta, out erro))
+            var idLote = requisicao.IdLote;
+            var sequencia = requisicao.SequenciaEvento;
+            var chave = requisicao.ChaveAcesso;
+            var cpfCnpj = requisicao.CpfCnpjAutor;
+
+            RetornoRecepcaoEvento retorno;
+
+            try
+            {
+                switch (requisicao.CodigoEvento)
+                {
+                    case NFeTipoEvento.TeNfeCartaCorrecao:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCartaCorrecao(idLote, sequencia, chave,
+                            requisicao.Texto, cpfCnpj);
+                        break;
+
+                    case NFeTipoEvento.TeNfeCancelamento:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCancelamento(idLote, sequencia,
+                            requisicao.ProtocoloEvento, chave, requisicao.Justificativa, cpfCnpj);
+                        break;
+
+                    case NFeTipoEvento.TeNfeCancelamentoSubstituicao:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCancelamentoPorSubstituicao(idLote, sequencia,
+                            requisicao.ProtocoloEvento, chave, requisicao.Justificativa, cpfCnpj,
+                            _cfgServico.cUF, "1.0", requisicao.Texto);
+                        break;
+
+                    case NFeTipoEvento.TeMdConfirmacaoDaOperacao:
+                    case NFeTipoEvento.TeMdCienciaDaOperacao:
+                    case NFeTipoEvento.TeMdDesconhecimentoDaOperacao:
+                    case NFeTipoEvento.TeMdOperacaoNaoRealizada:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoManifestacaoDestinatario(idLote, sequencia,
+                            chave, requisicao.CodigoEvento, cpfCnpj, requisicao.Justificativa);
+                        break;
+
+                    case NFeTipoEvento.TeNfeCancelamentoEvento:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCancelamentoEvento(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.CodigoEventoCancelado,
+                            requisicao.ProtocoloEvento);
+                        break;
+
+                    case NFeTipoEvento.TeNfeCancInsucessoNaEntregadaNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCancInsucessoEntrega(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.ProtocoloEvento);
+                        break;
+
+                    case NFeTipoEvento.TeNfeCancComprovanteDeEntregadaNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCancComprovanteEntrega(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.ProtocoloEvento);
+                        break;
+
+                    case NFeTipoEvento.TeNfeCancConciliacaoFinanceiraNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoCancConciliacaoFinanceira(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.ProtocoloEvento);
+                        break;
+
+                    case NFeTipoEvento.TeNfePagamentoIntegralNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoPagamentoIntegral(idLote, sequencia,
+                            cpfCnpj, chave);
+                        break;
+
+                    case NFeTipoEvento.TeNfeAtualizacaoDataPrevisaoEntregaNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoAtualizacaoPrevisaoEntrega(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.DataInformada ?? DateTime.Today);
+                        break;
+
+                    case NFeTipoEvento.TeNfePerecimentoTransporteNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoPerecimentoTransporte(idLote, sequencia,
+                            cpfCnpj, chave, ObterPerecimentos(requisicao));
+                        break;
+
+                    case NFeTipoEvento.TeNfePerecimentoTransporteAdquirenteNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoPerecimentoTransporteAdquirente(idLote, sequencia,
+                            cpfCnpj, chave, ObterPerecimentos(requisicao));
+                        break;
+
+                    case NFeTipoEvento.TeNfeImportacaoAlcZfmNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoImportacaoAlcZfm(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.Itens.Select(item => new gConsumo
+                            {
+                                nItem = item.Numero,
+                                vIBS = item.ValorIBS,
+                                vCBS = item.ValorCBS,
+                                gControleEstoque = new gControleEstoqueConsumo
+                                {
+                                    qtde = item.Quantidade,
+                                    unidade = item.Unidade
+                                }
+                            }).ToList());
+                        break;
+
+                    case NFeTipoEvento.TeNfeFornecimentoNaoRealizadoNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoFornecimentoNaoRealizado(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.Itens.Select(item => new gItemNaoFornecido
+                            {
+                                nItem = item.Numero,
+                                vIBS = item.ValorIBS,
+                                vCBS = item.ValorCBS,
+                                gControleEstoque = new gControleEstoqueItemNaoFornecido
+                                {
+                                    qNaoFornecida = item.Quantidade,
+                                    uNaoFornecida = item.Unidade
+                                }
+                            }).ToList());
+                        break;
+
+                    case NFeTipoEvento.TeNfeImobilizacaoItemNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoImobilizacaoItem(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.Itens.Select(item => new gImobilizacao
+                            {
+                                nItem = item.Numero,
+                                vIBS = item.ValorIBS,
+                                vCBS = item.ValorCBS,
+                                gControleEstoque = new gControleEstoqueImobilizacao
+                                {
+                                    qImobilizado = item.Quantidade,
+                                    uImobilizado = item.Unidade
+                                }
+                            }).ToList());
+                        break;
+
+                    case NFeTipoEvento.TeNfeApropriacaoCreditoCombustivelNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoApropriacaoCreditoCombustivel(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.Itens.Select(item => new gConsumoComb
+                            {
+                                nItem = item.Numero,
+                                vIBS = item.ValorIBS,
+                                vCBS = item.ValorCBS,
+                                gControleEstoque = new gControleEstoqueConsumoComb
+                                {
+                                    qComb = item.Quantidade,
+                                    uComb = item.Unidade
+                                }
+                            }).ToList());
+                        break;
+
+                    case NFeTipoEvento.TeNfeApropriacaoCreditoBensServicosNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoApropriacaoCreditoBensServicos(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.Itens.Select(item => new gCredito
+                            {
+                                nItem = item.Numero,
+                                vCredIBS = item.ValorIBS,
+                                vCredCBS = item.ValorCBS
+                            }).ToList());
+                        break;
+
+                    case NFeTipoEvento.TeNfeApropriacaoCredPresumidoNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoApropriacaoCredPresumido(idLote, sequencia,
+                            cpfCnpj, chave, requisicao.Itens.Select(item => new gCredPresOper
+                            {
+                                nItem = item.Numero,
+                                vBCCredPres = item.BaseCalculo,
+                                cCredPres = item.Codigo,
+                                gIBSCredPres = new gCredPresTributo
+                                {
+                                    pCredPres = item.PercentualIBS,
+                                    vCredPres = item.ValorIBS
+                                },
+                                gCBSCredPres = new gCredPresTributo
+                                {
+                                    pCredPres = item.PercentualCBS,
+                                    vCredPres = item.ValorCBS
+                                }
+                            }).ToList());
+                        break;
+
+                    case NFeTipoEvento.TeNfeAceiteDebitoNotaCreditoNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoAceiteDebitoNotaCredito(idLote, sequencia,
+                            cpfCnpj, chave, ObterAceitacao(requisicao));
+                        break;
+
+                    case NFeTipoEvento.TeNfeManifestacaoTransfCredIBSNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoManifestacaoTransfCredIBS(idLote, sequencia,
+                            cpfCnpj, chave, ObterAceitacao(requisicao));
+                        break;
+
+                    case NFeTipoEvento.TeNfeManifestacaoTransfCredCBSNFe:
+                        retorno = _servicosNFeInstancia.RecepcaoEventoManifestacaoTransfCredCBS(idLote, sequencia,
+                            cpfCnpj, chave, ObterAceitacao(requisicao));
+                        break;
+
+                    default:
+                        erro = string.Format("Evento nao configurado nesta versao ({0}).",
+                            (int)requisicao.CodigoEvento);
+                        return null;
+                }
+            }
+            catch (ArgumentException excecao)
+            {
+                // O proprio ServicosNFe recusa dado que o leiaute nao aceita (item faltando, protocolo em
+                // branco, 110001 sobre 110001), e a mensagem dele e mais precisa do que qualquer uma que
+                // este metodo saberia escrever.
+                erro = excecao.Message;
+                return null;
+            }
+
+            if (!ValidarRetornoEvento(retorno, out erro))
             {
                 return null;
             }
 
-            return retornoConsulta;
+            return retorno;
+        }
+
+        /// <summary>
+        /// Itens do perecimento (112130 e 211124).
+        /// <para><b>Atencao ao par de vIBS/vCBS repetido.</b> O <c>e112130_v1.00.xsd</c> pede os dois
+        /// valores em DOIS lugares, com significados diferentes e os dois obrigatorios: em
+        /// <c>gPerecimento</c> e o "valor do IBS/CBS <b>na Nota de Fornecimento</b> correspondente a
+        /// quantidade perecida", e em <c>gControleEstoque</c> e o "valor do <b>credito a ser
+        /// estornado</b> referente as aquisicoes". A tela so coleta UM par por item, entao o segundo vai
+        /// com o mesmo numero - o que so esta certo quando o credito a estornar e igual ao valor da nota.
+        /// Nao da para remover: o XSD os exige.</para>
+        /// <para>Nao morde hoje: os dois eventos so vigoram em <b>05/04/2027</b> e o catalogo os recusa
+        /// por vigencia. Resolver de verdade pede uma segunda coluna na grade de itens e em
+        /// <c>dfe_evento_item</c>; esta no <c>tasks/BACKLOG.md</c>, pela regra da secao 3.10 (regra fiscal
+        /// so entra com evidencia, e aqui falta saber o que o cliente informa).</para>
+        /// <para>Os outros eventos de item <b>nao</b> tem esse par duplo - conferido XSD a XSD em
+        /// 16/12/2026: em <c>112120</c>, <c>112140</c>, <c>211124</c>, <c>211130</c> e <c>211140</c> o
+        /// <c>gControleEstoque</c> tem so quantidade e unidade.</para>
+        /// </summary>
+        private static List<gPerecimento> ObterPerecimentos(EventoRequisicao requisicao)
+        {
+            return requisicao.Itens.Select(item => new gPerecimento
+            {
+                nItem = item.Numero,
+                vIBS = item.ValorIBS,
+                vCBS = item.ValorCBS,
+                gControleEstoque = new gControleEstoque
+                {
+                    qPerecimento = item.Quantidade,
+                    uPerecimento = item.Unidade,
+                    vIBS = item.ValorIBS,
+                    vCBS = item.ValorCBS
+                }
+            }).ToList();
+        }
+
+        private static IndicadorAceitacao ObterAceitacao(EventoRequisicao requisicao)
+        {
+            return requisicao.Aceita ? IndicadorAceitacao.Aceite : IndicadorAceitacao.NaoAceite;
         }
 
         private bool ValidarRetornoEvento(RetornoRecepcaoEvento retornoEvento, out string erro)
@@ -245,6 +516,7 @@ namespace NFe.BLL
             string xMotivo = retornoEvento.ProcEventosNFe[0]?.retEvento?.infEvento?.xMotivo;
 
             if (strCStat != 135
+                && strCStat != 136 // Registrado, com o evento vinculado a NF-e ainda nao autorizada
                 && strCStat != 138 // Recebido pelo Sistema de Registro de Eventos – vinculação do evento à respectiva NF-e prejudicada 
                 && strCStat != 155) // Cancelamento homologado fora de prazo
             {
@@ -508,10 +780,11 @@ namespace NFe.BLL
 
             var retornoConsulta = _servicosNFeInstancia.NfeDistDFeInteresse(ufAutor, documento, ultNSU, nSU, chNFE);
 
-            if (!ValidarRetornoDistribuicaoDocumentosFiscais(retornoConsulta.Retorno, out erro))
-            {
-                return null;
-            }
+            // O retorno vai inteiro para quem chamou, inclusive quando o cStat nao e 138: e nele que
+            // moram o codigo, o motivo e o par ultNSU/maxNSU. Devolver null obrigava o chamador a
+            // classificar a resposta procurando o numero dentro da mensagem de erro - e e essa
+            // classificacao que decide o bloqueio de 60 minutos por CNPJ da NT 2014.002.
+            ValidarRetornoDistribuicaoDocumentosFiscais(retornoConsulta?.Retorno, out erro);
 
             return retornoConsulta;
         }
