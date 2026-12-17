@@ -1135,6 +1135,35 @@ namespace NFe.BLL
         }
 
         /// <summary>
+        /// PIS e COFINS <b>nao vao mais no XML</b> a partir de 01/01/2027: os dois foram extintos em
+        /// 31/12/2026 e substituidos pela CBS (LC 214/2025, EC 132/2023).
+        ///
+        /// APURADO NA FONTE, e nao deduzido: no XSD do pacote atual os grupos `PIS`, `PISST`, `COFINS`
+        /// e `COFINSST` sao `minOccurs="0"`, e as regras que exigiam o grupo - **Q01-20** (rejeicao
+        /// 745) e **S01-20** (rejeicao 748), as duas de modelo 55 - trazem a "Excecao 2: A regra nao
+        /// se aplica para NF-e com data de emissao maior ou igual a 2027" (NT 2025.002-RTC v1.61).
+        /// Nao ha vedacao de informar por ano; o que cai e a OBRIGACAO. Informar em 2027 seria
+        /// declarar tributo que nao existe, e e por isso que paramos de enviar.
+        ///
+        /// A diferenca para o <see cref="_levaImpostoDoRegimeAntigo"/> e o escopo: la sai o regime
+        /// antigo INTEIRO (nota de credito e de debito, B25-80), aqui saem so PIS e COFINS - o
+        /// <b>ICMS fica</b>, que ele vive ate 2032.
+        ///
+        /// A data e a do DOCUMENTO, nunca a de hoje: nota de 2026 transmitida ou regravada em 2027
+        /// continua levando PIS e COFINS, porque o fato gerador foi em 2026.
+        /// </summary>
+        public static bool DataLevaPisECofins(DateTime dataEmissao)
+        {
+            return dataEmissao.Year < 2027;
+        }
+
+        /// <summary>Atalho para quem ja tem a nota em mao.</summary>
+        private bool _levaPisECofins()
+        {
+            return DataLevaPisECofins(NotaFiscal.DataEmissao);
+        }
+
+        /// <summary>
         /// O <c>vNF</c> da nota que nao leva imposto do regime antigo. Ele vinha do total
         /// calculado no banco, que SOMA os impostos zerados pela B25-80: a <b>W16-10</b> refaz a
         /// conta com o que esta no XML, e sobra rejeicao <b>610</b> - "Total da NF-e difere do
@@ -1166,8 +1195,10 @@ namespace NFe.BLL
                 ICMSUFDest = GetProdutoIcmsUfDest(item.Impostos.PartilhaICMS),
                 IPI = GetProdutoIPI(item.Impostos.IPI),
                 II = GetProdutoII(item.Impostos.ImpostoImportacao),
-                PIS = GetProdutoPIS(item.Impostos.PIS),
-                COFINS = GetProdutoCOFINS(item.Impostos.COFINS),
+                // Nulo em 2027: o serializador omite o grupo, que e o que o XSD permite desde o
+                // pacote de 12/11/2026 (ver _levaPisECofins).
+                PIS = _levaPisECofins() ? GetProdutoPIS(item.Impostos.PIS) : null,
+                COFINS = _levaPisECofins() ? GetProdutoCOFINS(item.Impostos.COFINS) : null,
                 IBSCBS = GetProdutoCBSIBS(item.Impostos.CBSIBS)
                 //IS = GetProdutoIS(item.I),
             };
@@ -2794,8 +2825,11 @@ namespace NFe.BLL
             var vDesc = NotaFiscal.Total.TotalizadorICMS.Desconto + NotaFiscal.Total.TotalizadorICMS.ICMSDesonerado;
             var vII = NotaFiscal.Total.TotalizadorICMS.ImpostoImportacao;
             var vIPI = NotaFiscal.Total.TotalizadorICMS.IPI;
-            var vPIS = NotaFiscal.Total.TotalizadorICMS.PIS;
-            var vCOFINS = NotaFiscal.Total.TotalizadorICMS.COFINS;
+            // Os totais acompanham os itens: sem o grupo no item, o total informativo vai a zero.
+            // O vNF nao muda - a W16-10 nao soma vPIS nem vCOFINS normais (so os de ST com
+            // indSomaPISST = 1), entao nao ha rejeicao 610 por causa disto.
+            var vPIS = _levaPisECofins() ? NotaFiscal.Total.TotalizadorICMS.PIS : 0;
+            var vCOFINS = _levaPisECofins() ? NotaFiscal.Total.TotalizadorICMS.COFINS : 0;
             var vOutro = NotaFiscal.Total.TotalizadorICMS.OutrasDespesasAcessorias;
             var vNF = NotaFiscal.Total.TotalizadorICMS.NFeValorTotal;
             var vTotTrib = NotaFiscal.Total.TotalizadorICMS.TributosIBPT;
