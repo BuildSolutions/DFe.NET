@@ -39,7 +39,7 @@ namespace NFe.BLL
                 tpAmb = TipoAmbiente.Homologacao,
 #else
                         
-                tpAmb = TipoAmbiente.Producao
+                tpAmb = TipoAmbiente.Producao,
 #endif
                 //tpAmb = TipoAmbiente.Producao,
                 tpEmis = TipoEmissao.teNormal,
