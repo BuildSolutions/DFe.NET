@@ -261,7 +261,7 @@ namespace NFe.Classes.Informacoes.Identificacao.Tipos
         [XmlEnum("05")]
         tcTransferenciaCreditoSucessao = 05,
 
-        [Description("Retorno por recusa na entrega ou por não localização do destinatário na tentativa de entrega")]
+        [Description("Retorno por recusa parcial na entrega")]
         [XmlEnum("06")]
         tcRetornoRecusaParcialEntrega = 06
     }
@@ -298,7 +298,15 @@ namespace NFe.Classes.Informacoes.Identificacao.Tipos
 
         [Description("Desenquadramento do SN")]
         [XmlEnum("08")]
-        tdDesenquadramentoSN = 08
+        tdDesenquadramentoSN = 08,
+
+        /// <summary>
+        ///     09 - Retorno por recusa parcial na entrega (emitida pelo Destinatário).
+        ///     Criado pela NT 2025.002-RTC v1.60 (B25.1), schema em produção em 14/12/2026.
+        /// </summary>
+        [Description("Retorno por recusa parcial na entrega (emitida pelo Destinatário)")]
+        [XmlEnum("09")]
+        tdRetornoRecusaParcialEntrega = 09
     }
 
     /// <summary>

@@ -1119,7 +1119,11 @@ namespace NFe.BLL
 
             if (finNFe == FinalidadeNFe.fnNotaDebito)
             {
-                return tipoNotaCreditoDebito == (int)TipoNFeDebito.tdPerdaEmEstoque;
+                // O 09 entra na Excecao 1 da B25-80 junto com o 07: e retorno de mercadoria, igual
+                // aos creditos de recusa, entao o ICMS continua saindo. Ficou de fora quando o tipo
+                // foi criado pela v1.60 porque o proprio membro do enum nao existia.
+                return tipoNotaCreditoDebito == (int)TipoNFeDebito.tdPerdaEmEstoque
+                    || tipoNotaCreditoDebito == (int)TipoNFeDebito.tdRetornoRecusaParcialEntrega;
             }
 
             return true;

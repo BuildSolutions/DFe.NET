@@ -7,8 +7,20 @@ namespace NFe.BLL.Validators.Produtos.Impostos
 {
     public class ImpostoValidator : AbstractValidator<Imposto>
     {
-        public ImpostoValidator()
+        /// <param name="deveValidarImpostoDoRegimeAntigo">
+        /// <b>Falso</b> na nota de credito e de debito que nao leva ICMS, IPI, PIS e COFINS
+        /// (B25-80, Excecao 1 - ver <see cref="DadosNFe.FinalidadeLevaImpostoDoRegimeAntigo"/>).
+        /// Nesses documentos o item chega com o CST do cadastro e os valores ZERADOS, porque o
+        /// XML nao leva o grupo: validar aqui acusava "Base de Calculo do ICMS e invalida",
+        /// "Valor do PIS e invalido" e mais sete, numa nota cujo XML esta correto. Medido em
+        /// 22/12/2026 na NF-e 169 (tpNFDebito 04, multa e juros).
+        /// </param>
+        public ImpostoValidator(bool deveValidarImpostoDoRegimeAntigo = true)
         {
+            if (!deveValidarImpostoDoRegimeAntigo)
+            {
+                return;
+            }
             RuleFor(imposto => imposto.ICMS).NotNull().WithMessage("Imposto ICMS não informado!");
             When(cst => cst.ICMS?.CST.EValido() == true, () =>
             {

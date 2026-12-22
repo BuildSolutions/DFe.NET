@@ -6,7 +6,8 @@ namespace NFe.BLL.Validators.Produtos
 {
     public class ProdutoValidator : AbstractValidator<Produto>
     {
-        public ProdutoValidator(bool deveValidarQuantidadeEValores)
+        public ProdutoValidator(bool deveValidarQuantidadeEValores,
+            bool deveValidarImpostoDoRegimeAntigo = true)
         {
             RuleFor(produto => produto.Referencia).NotEmpty().WithMessage(produto => $"Referência do produto {produto.Descricao} não informado!");
             RuleFor(produto => produto.Descricao).NotEmpty().WithMessage(produto => $"Descrição não informado!");
@@ -21,7 +22,7 @@ namespace NFe.BLL.Validators.Produtos
             RuleFor(produto => produto.ValorUnitario).GreaterThan(0).When(produto => deveValidarQuantidadeEValores).WithMessage(produto => $"Valor unitário do produto {produto.Descricao} informado é inválido!");
             RuleFor(produto => produto.Impostos).NotNull().WithMessage(produto => $"Imposto do produto {produto.Descricao} não informado!").DependentRules(() =>
             {
-                RuleFor(nfe => nfe.Impostos).SetValidator(new ImpostoValidator()).WithMessage((_, imposto) => $"Dados inválidos do Imposto {imposto}");
+                RuleFor(nfe => nfe.Impostos).SetValidator(new ImpostoValidator(deveValidarImpostoDoRegimeAntigo)).WithMessage((_, imposto) => $"Dados inválidos do Imposto {imposto}");
             });
         }
     }
