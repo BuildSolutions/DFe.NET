@@ -15,6 +15,7 @@ using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS
 using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS.GrupoTributacao;
 using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS.GrupoTributacao.CreditoPresumido;
 using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS.GrupoTributacao.Monofasico;
+using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS.GrupoTributacao.SimplesNacional;
 using NFe.BLL.Configuracao.Entidades.Totalizadores;
 using NFe.BLL.Enums;
 using NFe.BLL.Validators;
@@ -397,6 +398,10 @@ namespace NFe.BLL
                 IE = _cfgApp.Emitente.Pessoa.RGInscricaoEstadual,
                 IEST = _cfgApp.Emitente.InscricaoEstadualSubstituicaoTributaria,
                 CRT = _cfgApp.Emitente.ECRT,
+                // C21a. Nulo nao serializa (emit.ShouldSerializetpRegimeIBSCBS, emit.cs:102).
+                // ZERO serializaria e reprovaria na enumeracao do XSD, entao a conversao de 0
+                // para nulo fica em DFe.BLL/Utils/Emitente.cs, que e a fronteira com a coluna.
+                tpRegimeIBSCBS = _cfgApp.Emitente.TipoRegimeIbsCbs,
                 enderEmit = GetEnderecoEmitente()
             };
 
@@ -1004,6 +1009,9 @@ namespace NFe.BLL
                 xProd = xProd,
                 NCM = ncm,
                 CFOP = cfop,
+                // I17d. Nulo quando o regime nao exige atividade (Regime Normal puro e MEI):
+                // prod.ShouldSerializecAtivSN() (prod.cs:321) suprime a tag.
+                cAtivSN = item.CodigoAtividadeSimplesNacional,
                 uCom = uCom,
                 qCom = qCom,
                 vUnCom = vUnCom,
@@ -1119,7 +1127,11 @@ namespace NFe.BLL
 
             if (finNFe == FinalidadeNFe.fnNotaDebito)
             {
-                return tipoNotaCreditoDebito == (int)TipoNFeDebito.tdPerdaEmEstoque;
+                // O 09 entra na Excecao 1 da B25-80 junto com o 07: e retorno de mercadoria, igual
+                // aos creditos de recusa, entao o ICMS continua saindo. Ficou de fora quando o tipo
+                // foi criado pela v1.60 porque o proprio membro do enum nao existia.
+                return tipoNotaCreditoDebito == (int)TipoNFeDebito.tdPerdaEmEstoque
+                    || tipoNotaCreditoDebito == (int)TipoNFeDebito.tdRetornoRecusaParcialEntrega;
             }
 
             return true;
@@ -1273,7 +1285,8 @@ namespace NFe.BLL
                 gCredPresOper = ObterCbsIbsGrupoCreditoPresumidoOperacao(cbiIbsImposto.CbsIbs?.GrupoCreditoPresumido),
                 gCredPresIBSZFM = ObterCbsIbsGrupoCreditoPresumidoZFM(cbiIbsImposto.CbsIbs?.GrupoCreditoPresumido?.IBSGrupoCreditoPresumidoZFM),
                 gAjusteCompet = grupoAjusteCompetencia,
-                gEstornoCred = ObterCbsIbsGrupoEstornoCredito(cbiIbsImposto.GrupoEstornoCredito)
+                gEstornoCred = ObterCbsIbsGrupoEstornoCredito(cbiIbsImposto.GrupoEstornoCredito),
+                gTribSN = ObterCbsIbsGrupoSimplesNacional(cbiIbsImposto.GrupoSimplesNacional)
             };
 
             ConferirExclusividadeDosGruposCbsIbs(ibsCbs);
@@ -1299,11 +1312,48 @@ namespace NFe.BLL
         }
 
         /// <summary>
+        /// gTribSN (UB115a). <b>Fora dos dois xs:choice</b>: e irmao opcional, como o
+        /// gEstornoCred, e por isso sai JUNTO do gIBSCBS nas linhas 4, 5 e 6 da tabela de
+        /// preenchimento da NT 2026.005.
+        /// <para>gCBSSN e 1-1 dentro do grupo, entao sai sempre que o grupo sai; gIBSSN e 0-1 e
+        /// sai so quando o regime gera IBS (nao sai no CRT 2 sem a tag nem no CRT 3 com a
+        /// tag 3).</para>
+        /// </summary>
+        private static gTribSN ObterCbsIbsGrupoSimplesNacional(CBSIBSGrupoSimplesNacional grupo)
+        {
+            if (grupo == null)
+            {
+                return null;
+            }
+
+            return new gTribSN
+            {
+                gIBSSN = grupo.TemIBS
+                    ? new gIBSSN
+                    {
+                        pIBSSN = grupo.AliquotaIBS.Value,
+                        vIBSSN = grupo.ValorIBS.Value
+                    }
+                    : null,
+                gCBSSN = new gCBSSN
+                {
+                    pCBSSN = grupo.AliquotaCBS,
+                    vCBSSN = grupo.ValorCBS
+                }
+            };
+        }
+
+        /// <summary>
         /// TTribNFe tem dois xs:choice (DFeTiposBasicos_v1.00.xsd): um entre gIBSCBS,
         /// gIBSCBSMono, gTransfCred e gAjusteCompet, outro entre gCredPresOper e
         /// gCredPresIBSZFM. gEstornoCred nao entra em nenhum dos dois - e irmao opcional do
         /// primeiro choice. Mais de uma opcao preenchida gera XML que fere o schema, e a
         /// rejeicao chega como erro generico de validacao sem apontar a causa.
+        /// <para><b>gTribSN TAMBEM nao entra em choice nenhum, e NAO deve entrar nesta
+        /// conferencia</b> (E1.6 do plano de 23/12/2026). Na sequence de TTribNFe ele vem depois
+        /// do fechamento do choice, com Order = 8 em IBSCBS.cs, e CONVIVE com o gIBSCBS: as
+        /// linhas 4, 5 e 6 da tabela da NT 2026.005 mandam informar os dois juntos.
+        /// Acrescenta-lo aqui quebraria tres das sete linhas da matriz.</para>
         /// </summary>
         private static void ConferirExclusividadeDosGruposCbsIbs(IBSCBS ibsCbs)
         {
@@ -2694,11 +2744,36 @@ namespace NFe.BLL
 
             return new IBSCBSTot()
             {
+                // W35. OBRIGATORIO dentro do grupo (sem minOccurs em TIBSCBSMonoTot): na linha 3
+                // da matriz, em que nao ha gIBSCBS em item nenhum, ele sai como 0.00 - e nao
+                // suprimido. A autoconsistencia W35-10 foi REMOVIDA na v1.60 da NT 2025.002,
+                // entao zero nao e confrontado com soma nenhuma. Nao "otimize" suprimindo.
                 vBCIBSCBS = totalizador?.CBSIBSBaseCalculo ?? 0,
                 gCBS = GetTotalizadorCBS(totalizador?.TotalizadorCBS),
                 gIBS = GetTotalizadorIBS(totalizador?.TotalizadorIBS),
                 gEstornoCred = GetTotalizadorEstornoCredito(totalizador?.TotalizadorCBSIBSEstornoCredito),
-                gMono = GetTotalizadorMonofasico(totalizador?.TotalizadorCBSIBSMonofasico)
+                gMono = GetTotalizadorMonofasico(totalizador?.TotalizadorCBSIBSMonofasico),
+                gTribSN = GetTotalizadorSimplesNacional(totalizador?.TotalizadorSimplesNacional)
+            };
+        }
+
+        /// <summary>
+        /// gTribSN do total (W59h). Devolve nulo quando o totalizador for nulo, como os irmaos:
+        /// nulo e tag suprimida, e e o que a W59h-20 (1276) exige quando nenhum item tem o grupo.
+        /// <para>Os setters de gTribSNTotal ja chamam Arredondar(2), e o motor entrega o valor na
+        /// mesma escala: o arredondamento e idempotente.</para>
+        /// </summary>
+        private gTribSNTotal GetTotalizadorSimplesNacional(TotalizadorCBSIBSSimplesNacional totalizador)
+        {
+            if (totalizador == null)
+            {
+                return null;
+            }
+
+            return new gTribSNTotal
+            {
+                vIBSSN = totalizador.ValorIBSSN,
+                vCBSSN = totalizador.ValorCBSSN
             };
         }
 

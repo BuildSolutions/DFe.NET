@@ -8,13 +8,15 @@ namespace NFe.BLL.Configuracao.Entidades.Totalizadores
             TotalizadorIBS totalizadorIBS,
             TotalizadorCBS totalizadorCBS,
             TotalizadorCBSIBSMonofasico totalizadorCBSIBSMonofasico,
-            TotalizadorCBSIBSEstornoCredito totalizadorCBSIBSEstornoCredito)
+            TotalizadorCBSIBSEstornoCredito totalizadorCBSIBSEstornoCredito,
+            TotalizadorCBSIBSSimplesNacional totalizadorSimplesNacional = null)
         {
             CBSIBSBaseCalculo = cbsibsBaseCalculo;
             TotalizadorIBS = totalizadorIBS;
             TotalizadorCBS = totalizadorCBS;
             TotalizadorCBSIBSMonofasico = totalizadorCBSIBSMonofasico;
             TotalizadorCBSIBSEstornoCredito = totalizadorCBSIBSEstornoCredito;
+            TotalizadorSimplesNacional = totalizadorSimplesNacional;
         }
 
         public TotalizadorCBSIBS(IBSCBSTot total)
@@ -41,6 +43,16 @@ namespace NFe.BLL.Configuracao.Entidades.Totalizadores
             {
                 TotalizadorCBSIBSEstornoCredito = new TotalizadorCBSIBSEstornoCredito(total?.gEstornoCred);
             }
+
+            // Diferente dos quatro irmaos acima, a condicao NAO e "algum valor > 0": a W59h-20
+            // (rejeicao 1276) confere PRESENCA do grupo contra presenca de item com grupo, e nao
+            // valor - e zero e representavel (TDec1302RTC aceita "0.00"). Nota cujos itens levam
+            // gTribSN com valor zero (6a faixa do Anexo I, IBS 0,00% em 2027-2028) tem total
+            // PRESENTE e zerado, e testar "> 0" aqui perderia o grupo na releitura.
+            if (total?.gTribSN != null)
+            {
+                TotalizadorSimplesNacional = new TotalizadorCBSIBSSimplesNacional(total.gTribSN);
+            }
         }
 
         public decimal CBSIBSBaseCalculo { get; }
@@ -52,6 +64,14 @@ namespace NFe.BLL.Configuracao.Entidades.Totalizadores
         public TotalizadorCBSIBSMonofasico TotalizadorCBSIBSMonofasico { get; }
 
         public TotalizadorCBSIBSEstornoCredito TotalizadorCBSIBSEstornoCredito { get; }
+
+        /// <summary>
+        /// gTribSN do total (W59h). <b>Parametro opcional e no FIM do construtor</b> porque a
+        /// assinatura publica da NFe.BLL e contrato: ela entra por ProjectReference em
+        /// repositorios vizinhos, e parametro novo no meio quebraria quem ja chama com os cinco
+        /// posicionais.
+        /// </summary>
+        public TotalizadorCBSIBSSimplesNacional TotalizadorSimplesNacional { get; }
 
     }
 }

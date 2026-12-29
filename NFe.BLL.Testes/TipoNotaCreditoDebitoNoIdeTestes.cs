@@ -99,9 +99,12 @@ namespace NFe.BLL.Testes
         }
 
         /// <summary>
-        /// Os quatro tipos em que a mercadoria CIRCULA são exceção da B25-80 e continuam levando
+        /// Os CINCO tipos em que a mercadoria CIRCULA são exceção da B25-80 e continuam levando
         /// imposto: crédito 03 e 06 (retorno por recusa total e parcial), crédito 04 (redução de
-        /// valores) e débito 07 (perda em estoque).
+        /// valores) e débitos 07 (perda em estoque) e 09 (retorno por recusa parcial).
+        /// <para>O <b>09</b> foi criado pela NT 2025.002-RTC v1.60 e entrou na exceção em
+        /// 18/12/2026: antes disso o próprio membro do enum não existia, então a nota saía sem o
+        /// ICMS que a mercadoria devolvida carrega.</para>
         /// </summary>
         [Theory]
         [InlineData(FinalidadeNFe.fnNotaCredito, TipoNFeCredito.tcMultaEJuros, false)]
@@ -124,6 +127,7 @@ namespace NFe.BLL.Testes
         [InlineData(TipoNFeDebito.tdPagamentoAntecipado, false)]
         [InlineData(TipoNFeDebito.tdPerdaEmEstoque, true)]
         [InlineData(TipoNFeDebito.tdDesenquadramentoSN, false)]
+        [InlineData(TipoNFeDebito.tdRetornoRecusaParcialEntrega, true)]
         public void DebitoLevaImpostoSoNaPerdaEmEstoque(TipoNFeDebito tipo, bool leva)
         {
             Assert.Equal(leva, DadosNFe.FinalidadeLevaImpostoDoRegimeAntigo(FinalidadeNFe.fnNotaDebito, (int)tipo));

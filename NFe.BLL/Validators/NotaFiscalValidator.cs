@@ -38,7 +38,14 @@ namespace NFe.BLL.Validators
             
             RuleFor(nfe => nfe.Produtos).NotNull().WithMessage("Produtos da NFe não informado!").DependentRules(() =>
             {
-                RuleForEach(nfe => nfe.Produtos).SetValidator(nfe => new ProdutoValidator(deveValidarQuantidadeEValores: nfe.EFinalidadeNFe == Classes.Informacoes.Identificacao.Tipos.FinalidadeNFe.fnNormal || nfe.EFinalidadeNFe == Classes.Informacoes.Identificacao.Tipos.FinalidadeNFe.fnDevolucao)).WithMessage((_, produto) => $"Dados inválidos do Produto: ({produto.Referencia}) {produto.Descricao}");
+                // O imposto do regime antigo so e conferido onde ele VAI no XML: a mesma fonte que
+                // o GetProdutoImposto usa (B25-80, Excecao 1). Sem isto, a nota de credito ou de
+                // debito que nao leva esses grupos era recusada aqui pelo CST do cadastro com os
+                // valores zerados - nove mensagens sobre um XML correto (NF-e 169, 22/12/2026).
+                RuleForEach(nfe => nfe.Produtos).SetValidator(nfe => new ProdutoValidator(
+                        deveValidarQuantidadeEValores: nfe.EFinalidadeNFe == Classes.Informacoes.Identificacao.Tipos.FinalidadeNFe.fnNormal || nfe.EFinalidadeNFe == Classes.Informacoes.Identificacao.Tipos.FinalidadeNFe.fnDevolucao,
+                        deveValidarImpostoDoRegimeAntigo: DadosNFe.FinalidadeLevaImpostoDoRegimeAntigo(nfe.EFinalidadeNFe, nfe.TipoNotaCreditoDebito)))
+                    .WithMessage((_, produto) => $"Dados inválidos do Produto: ({produto.Referencia}) {produto.Descricao}");
             });
             //RuleForEach(nfe => nfe.Produtos).SetValidator(new ProdutoValidator()).WithMessage((_, produto) => $"Dados inválidos do Produto: ({produto.Referencia}) {produto.Descricao}");
             RuleFor(nfe => nfe.FormasPagamento).NotNull().When(_ => modeloDocumento == DFe.Classes.Flags.ModeloDocumento.NFCe).WithMessage("Forma de Pagamento da NFCe não informado!").DependentRules(() =>

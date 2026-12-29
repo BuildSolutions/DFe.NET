@@ -471,9 +471,7 @@
 		</xs:annotation>
 		<xs:restriction base="xs:string">
 			<xs:whiteSpace value="preserve"/>
-			<xs:enumeration value="2.00"/>
-			<xs:enumeration value="1.10"/>
-			<xs:enumeration value="1.07"/>
+			<xs:pattern value="[0-9]{1}[.][0-9]{0,2}"/>
 		</xs:restriction>
 	</xs:simpleType>
 	<xs:simpleType name="TVerCancNFe_v200107">
