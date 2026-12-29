@@ -1,5 +1,6 @@
 ﻿using DFe.Utils;
 using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS.GrupoTributacao;
+using NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS.GrupoTributacao.SimplesNacional;
 using NFe.Classes.Informacoes.Detalhe.Tributacao;
 
 namespace NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS_IBS
@@ -13,13 +14,15 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS
             int classificacaoTributaria,
             bool isDoacao,
             CBSIBSGrupo cbsIbs,
-            CBSIBSGrupoEstornoCredito grupoEstornoCredito = null)
+            CBSIBSGrupoEstornoCredito grupoEstornoCredito = null,
+            CBSIBSGrupoSimplesNacional grupoSimplesNacional = null)
         {
             Cst = cst;
             ClassificacaoTributaria = classificacaoTributaria.ToString("D6");
             IsDoacao = isDoacao;
             CbsIbs = cbsIbs;
             GrupoEstornoCredito = grupoEstornoCredito;
+            GrupoSimplesNacional = grupoSimplesNacional;
         }
 
         public CBSIBSImposto(IBSCBS ibsCbs)
@@ -37,6 +40,11 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS
             if (ibsCbs.gEstornoCred != null)
             {
                 GrupoEstornoCredito = new CBSIBSGrupoEstornoCredito(estornoCredito: ibsCbs.gEstornoCred);
+            }
+
+            if (ibsCbs.gTribSN != null)
+            {
+                GrupoSimplesNacional = new CBSIBSGrupoSimplesNacional(ibsCbs.gTribSN);
             }
         }
 
@@ -57,5 +65,14 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos.Impostos.ReformaTributaria.CBS
         /// <summary>gEstornoCred — Estorno de crédito do IBS e da CBS (UB119).
         /// Irmão opcional do xs:choice em TTribNFe, logo convive com qualquer grupo da operação.</summary>
         public CBSIBSGrupoEstornoCredito GrupoEstornoCredito { get; }
+
+        /// <summary>
+        /// gTribSN - valores do IBS e da CBS do Simples Nacional (UB115a). Irmao opcional do
+        /// xs:choice, como o gEstornoCred: CONVIVE com o <see cref="CbsIbs"/>.
+        /// <para>E este grupo, e nao o <see cref="CbsIbs"/>, que a devolucao espelha quando a
+        /// nota de origem e de emitente do Simples sem regime regular - por isso o construtor de
+        /// leitura acima o monta.</para>
+        /// </summary>
+        public CBSIBSGrupoSimplesNacional GrupoSimplesNacional { get; }
     }
 }

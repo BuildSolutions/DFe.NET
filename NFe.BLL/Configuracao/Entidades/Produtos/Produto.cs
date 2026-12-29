@@ -32,7 +32,8 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos
             int? pedidoCompraItem = null,
             string codigoBeneficioFiscal = null,
             string documentoReferenciadoChaveAcesso = null,
-            int? documentoReferenciadoItem = null)
+            int? documentoReferenciadoItem = null,
+            string codigoAtividadeSimplesNacional = null)
         {
             Referencia = referencia.SanitizeString();
             CodigoBarras = codigoBarras.SanitizeString();
@@ -61,6 +62,11 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos
             CodigoBeneficioFiscal = codigoBeneficioFiscal.SanitizeString();
             DocumentoReferenciadoChaveAcesso = documentoReferenciadoChaveAcesso.SanitizeString();
             DocumentoReferenciadoItem = documentoReferenciadoItem;
+            // NAO use SanitizeString aqui, ao contrario dos vizinhos: ela devolve string VAZIA, e
+            // prod.ShouldSerializecAtivSN() (prod.cs:321) so testa != null - "" serializaria
+            // <cAtivSN></cAtivSN>, que REPROVA na enumeracao do XSD ('01','02','03','04','90').
+            // Vazio tem de virar NULO.
+            CodigoAtividadeSimplesNacional = NormalizarCodigoAtividadeSimplesNacional(codigoAtividadeSimplesNacional);
 
             if(string.IsNullOrEmpty(PedidoCompraNumero))
             {
@@ -107,6 +113,7 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos
             Impostos = new Imposto(produto.imposto);
             IBPTValor = produto.imposto.vTotTrib ?? 0;
             CodigoBeneficioFiscal = produto.prod.cBenef.SanitizeString();
+            CodigoAtividadeSimplesNacional = NormalizarCodigoAtividadeSimplesNacional(produto.prod.cAtivSN);
 
             if (string.IsNullOrEmpty(PedidoCompraNumero))
             {
@@ -114,7 +121,27 @@ namespace NFe.BLL.Configuracao.Entidades.Produtos
             }
         }
 
+        /// <summary>
+        /// cAtivSN e CARACTERE com zero a esquerda ('01' a '04' e '90'): gravar '1' reprova no
+        /// XSD, e vazio tambem. Vazio vira nulo para o ShouldSerialize suprimir a tag.
+        /// </summary>
+        private static string NormalizarCodigoAtividadeSimplesNacional(string codigo)
+        {
+            return string.IsNullOrWhiteSpace(codigo) ? null : codigo.Trim();
+        }
+
         public string Referencia { get; }
+
+        /// <summary>
+        /// cAtivSN (I17d, NT 2026.005): codigo da atividade do Simples Nacional do item.
+        /// <para><b>Nao depende do gTribSN</b>: nas linhas 1, 2 e 7 da matriz da NT o emitente
+        /// informa a atividade e NAO leva o grupo do Simples.</para>
+        /// <para>A ORIGEM do valor e a operacao fiscal do documento (E4.4c, 2b): com calculo
+        /// automatico o motor reescreve a coluna do item a partir dela, e o valor gravado no item so
+        /// prevalece quando o calculo automatico esta desmarcado. A NFe.BLL so recebe o
+        /// resultado.</para>
+        /// </summary>
+        public string CodigoAtividadeSimplesNacional { get; }
 
         public string CodigoBarras { get; }
 
