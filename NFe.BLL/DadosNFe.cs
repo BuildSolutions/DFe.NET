@@ -1147,8 +1147,17 @@ namespace NFe.BLL
         }
 
         /// <summary>
-        /// PIS e COFINS <b>nao vao mais no XML</b> a partir de 01/01/2027: os dois foram extintos em
-        /// 31/12/2026 e substituidos pela CBS (LC 214/2025, EC 132/2023).
+        /// PIS e COFINS <b>nao vao mais no XML</b> a partir de <b>01/03/2027</b>: os dois seguem
+        /// devidos ate 28/02/2027 e so entao sao substituidos pela CBS (LC 214/2025, EC 132/2023).
+        ///
+        /// A data NAO e 01/01/2027: a decisao de 21/12/2026 nas ADI 8.053 e 8.071 suspendeu, de 01/01 a
+        /// 28/02/2027, a eficacia das revogacoes do art. 22 da EC 132/2023 e do art. 542 da LC
+        /// 214/2025, "assegurada a continuidade juridica ininterrupta do regime vigente em 31 de
+        /// dezembro de 2026, quais sejam, PIS/PASEP, COFINS, IPI, IOF-Seguros, ICMS e ISS, ate 1o de
+        /// marco de 2027", e fixou 01/03/2027 como marco unico e improrrogavel. Omitir os grupos em
+        /// janeiro e fevereiro de 2027 e omitir tributo devido, e nao ha rejeicao que avise - a
+        /// Excecao 2 das Q01-20 e S01-20 tirou a EXIGENCIA dos grupos de 2027 em diante, nao os
+        /// proibiu.
         ///
         /// APURADO NA FONTE, e nao deduzido: no XSD do pacote atual os grupos `PIS`, `PISST`, `COFINS`
         /// e `COFINSST` sao `minOccurs="0"`, e as regras que exigiam o grupo - **Q01-20** (rejeicao
@@ -1166,7 +1175,7 @@ namespace NFe.BLL
         /// </summary>
         public static bool DataLevaPisECofins(DateTime dataEmissao)
         {
-            return dataEmissao.Year < 2027;
+            return dataEmissao < new DateTime(2027, 3, 1);
         }
 
         /// <summary>Atalho para quem ja tem a nota em mao.</summary>
