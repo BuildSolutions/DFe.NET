@@ -195,9 +195,10 @@ namespace NFe.Danfe.Html.CrossCutting
             if (numeroApenasDigitos.Length == 10 || numeroApenasDigitos.Length == 11)
             {
                 string ddd = numeroApenasDigitos.Substring(0, 2);
-                string numero = numeroApenasDigitos.Substring(numeroApenasDigitos.Length - 8);
+                string numero = numeroApenasDigitos.Substring(2);
 
-                return string.Format("({0}) {1}-{2}", ddd, numero.Substring(0, 4), numero.Substring(4));
+                //celular tem 9 dígitos depois do DDD e fixo tem 8
+                return string.Format("({0}) {1}-{2}", ddd, numero.Substring(0, numero.Length - 4), numero.Substring(numero.Length - 4));
             }
 
             return numeroTelefone;
@@ -244,8 +245,9 @@ namespace NFe.Danfe.Html.CrossCutting
             {
                 var str = FormatarNumero(value);
                 str = str.Replace(".", ",");
-                double.TryParse(str, out var result);
-                return result.ToString("N", CultureInfo.GetCultureInfo("pt-br"));
+                var culturaBrasil = CultureInfo.GetCultureInfo("pt-br");
+                double.TryParse(str, NumberStyles.Number, culturaBrasil, out var result);
+                return result.ToString("N", culturaBrasil);
             }
             catch (Exception)
             {
@@ -273,10 +275,8 @@ namespace NFe.Danfe.Html.CrossCutting
         /// <returns></returns>
         public static string FormatarNumeroQuantidadeDanfe(this decimal value)
         {
-            var str = FormatarNumero(value);
-            str = str.Replace(".", ",");
-            double.TryParse(str, out var result);
-            return result.ToString("#.000").Trim();
+            //qTrib admite até 4 casas decimais no XML
+            return value.ToString("0.000#", CultureInfo.GetCultureInfo("pt-br"));
         }
 
     }

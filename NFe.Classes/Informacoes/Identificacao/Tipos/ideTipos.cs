@@ -261,7 +261,7 @@ namespace NFe.Classes.Informacoes.Identificacao.Tipos
         [XmlEnum("05")]
         tcTransferenciaCreditoSucessao = 05,
 
-        [Description("Retorno por recusa parcial na entrega")]
+        [Description("Retorno por recusa na entrega ou por não localização do destinatário na tentativa de entrega")]
         [XmlEnum("06")]
         tcRetornoRecusaParcialEntrega = 06
     }
@@ -300,11 +300,7 @@ namespace NFe.Classes.Informacoes.Identificacao.Tipos
         [XmlEnum("08")]
         tdDesenquadramentoSN = 08,
 
-        /// <summary>
-        ///     09 - Retorno por recusa parcial na entrega (emitida pelo Destinatário).
-        ///     Criado pela NT 2025.002-RTC v1.60 (B25.1), schema em produção em 14/12/2026.
-        /// </summary>
-        [Description("Retorno por recusa parcial na entrega (emitida pelo Destinatário)")]
+        [Description("Retorno por recusa parcial na entrega (emitida pelo destinatário)")]
         [XmlEnum("09")]
         tdRetornoRecusaParcialEntrega = 09
     }
@@ -551,10 +547,6 @@ namespace NFe.Classes.Informacoes.Identificacao.Tipos
         modelo2 = 2
     }
 
-    /// <summary>
-    /// BB02 - Tipo de ente governamental (TEnteGov). Administração pública direta e suas
-    /// autarquias e fundações.
-    /// </summary>
     public enum TipoEnteGov
     {
         [Description("União")]
@@ -579,13 +571,40 @@ namespace NFe.Classes.Informacoes.Identificacao.Tipos
 
         [Description("Comitê Gestor do IBS")]
         [XmlEnum("6")]
-        ComiteGestorIBS = 6
+        ComiteGestorIbs = 6
+    }
+
+    public enum TipoOperGov
+    {
+        [Description("Fornecimento")]
+        [XmlEnum("1")]
+        Fornecimento = 1,
+
+        [Description("Recebimento do pagamento, conforme fato gerador do IBS/CBS definido no Art. 10 § 2º")]
+        [XmlEnum("2")]
+        RecebimentoPagamento = 2,
+
+        [Description("Fornecimento com pagamento já realizado")]
+        [XmlEnum("3")]
+        FornecimentoPagamentoJaRealizado = 3,
+
+        [Description("Recebimento do pagamento com fornecimento posterior")]
+        [XmlEnum("4")]
+        RecebimentoPagamentoFornecimentoPosterior = 4
     }
 
     public enum indBemMovelUsado
     {
-        [Description("Bem Móvel Usado")]
+        [Description("Aquisição ou revenda de bem móvel usado")]
         [XmlEnum("1")]
         BemMovelUsado = 1,
+
+        [Description("Venda de bens de capital usados")]
+        [XmlEnum("2")]
+        VendaBensCapitalUsados = 2,
+
+        [Description("Revenda de bens de capital")]
+        [XmlEnum("3")]
+        RevendaBensCapital = 3,
     }
 }

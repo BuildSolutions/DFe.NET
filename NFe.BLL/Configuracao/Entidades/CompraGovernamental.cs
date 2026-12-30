@@ -128,11 +128,16 @@ namespace NFe.BLL.Configuracao.Entidades
         /// refDFeAnt e obrigatorio nos tipos 2 e 3 e vedado nos tipos 1 e 4, e o tipo 2
         /// aceita uma unica chave. Sao as rejeicoes 1195, 1196 e 1197 - conferir aqui
         /// evita descobrir isso pela resposta da SEFAZ.
+        /// <para><b>A regra e por NUMERO, nao por nome do membro.</b> O TipoOperGov ja foi
+        /// renomeado uma vez (os membros 1, 2 e 3 mudaram de nome no upstream, mantendo os
+        /// numeros do leiaute), e conserto por nome trocou o tipo 2 pelo 4 - o que inverteria
+        /// a exigencia de chave em producao, sem rejeicao que avisasse. O teste
+        /// EnumeracoesSeguemOLeiaute prende cada membro ao seu numero por causa disso.</para>
         /// </summary>
         private static void ConferirChavesDeDocumentosAnteriores(TipoOperGov tipoOperacao, List<string> chaves)
         {
-            var exigeChave = tipoOperacao == TipoOperGov.RecebimentoPagamentoFornecimentoRealizado
-                || tipoOperacao == TipoOperGov.FornecimentoPagamentoRealizado;
+            var exigeChave = tipoOperacao == TipoOperGov.RecebimentoPagamento
+                || tipoOperacao == TipoOperGov.FornecimentoPagamentoJaRealizado;
 
             if (!exigeChave && chaves.Count > 0)
             {
@@ -144,7 +149,7 @@ namespace NFe.BLL.Configuracao.Entidades
                 throw new ArgumentException($"Compra governamental do tipo {(int)tipoOperacao} exige a chave do documento anterior (refDFeAnt).");
             }
 
-            if (tipoOperacao == TipoOperGov.RecebimentoPagamentoFornecimentoRealizado
+            if (tipoOperacao == TipoOperGov.RecebimentoPagamento
                 && chaves.Count > 1)
             {
                 throw new ArgumentException("Compra governamental do tipo 2 aceita uma única chave de documento anterior (refDFeAnt).");

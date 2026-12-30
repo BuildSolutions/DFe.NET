@@ -1,32 +1,16 @@
 using System.ComponentModel;
 using System.Xml.Serialization;
 
-//O arquivo mora em Identificacao/ por historico, mas o tipo segue no namespace
-//Identificacao.Tipos, que e onde ele sempre esteve: mudar de namespace quebraria
-//compilacao de quem ja usa a biblioteca.
-namespace NFe.Classes.Informacoes.Identificacao.Tipos
+namespace NFe.Classes.Informacoes.Identificacao
 {
-    /// <summary>
-    /// BB04 - Tipo de operação com o ente governamental (TOperCompraGov).
-    /// <para>refDFeAnt é obrigatório nos tipos 2 e 3 e vedado nos tipos 1 e 4. O tipo 2
-    /// aceita uma única chave; o tipo 3 aceita várias.</para>
-    /// </summary>
-    public enum TipoOperGov
+    public enum tpOperGov
     {
-        [Description("Fornecimento com pagamento posterior")]
+        [Description("Fornecimento")]
         [XmlEnum("1")]
-        FornecimentoPagamentoPosterior = 1,
+        Fornecimento = 1,
 
-        [Description("Recebimento do pagamento com fornecimento já realizado")]
+        [Description("Recebimento do pagamento, conforme fato gerador do IBS/CBS definido no Art. 10 § 2º")]
         [XmlEnum("2")]
-        RecebimentoPagamentoFornecimentoRealizado = 2,
-
-        [Description("Fornecimento com pagamento já realizado")]
-        [XmlEnum("3")]
-        FornecimentoPagamentoRealizado = 3,
-
-        [Description("Recebimento do pagamento com fornecimento posterior")]
-        [XmlEnum("4")]
-        RecebimentoPagamentoFornecimentoPosterior = 4
+        RecebimentoPagamento = 2,
     }
 }

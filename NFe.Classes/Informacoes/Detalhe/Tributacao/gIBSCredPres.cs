@@ -32,12 +32,14 @@ namespace NFe.Classes.Informacoes.Detalhe.Tributacao
             set => _vCredPresCondSus = value?.Arredondar(2);
         }
 
-        public bool ShouldSerializevCredPresCondSus() => vCredPresCondSus.HasValue;
+        // TCredPres (UB125/UB126): o XSD permite apenas um dos dois valores.
+        public bool ShouldSerializevCredPres()
+        {
+            if (vCredPresCondSus.HasValue && vCredPres != 0m)
+                throw new System.InvalidOperationException("Informe apenas vCredPres ou vCredPresCondSus.");
+            return !vCredPresCondSus.HasValue;
+        }
 
-        /// <summary>
-        /// vCredPres e vCredPresCondSus estao num xs:choice em TCredPres
-        /// (DFeTiposBasicos_v1.00.xsd): somente um dos dois pode ser serializado.
-        /// </summary>
-        public bool ShouldSerializevCredPres() => !vCredPresCondSus.HasValue;
+        public bool ShouldSerializevCredPresCondSus() => vCredPresCondSus.HasValue;
     }
 }

@@ -31,7 +31,7 @@ namespace NFe.BLL.Testes
         }
 
         [Theory]
-        [InlineData(TipoOperGov.FornecimentoPagamentoPosterior)]
+        [InlineData(TipoOperGov.Fornecimento)]
         [InlineData(TipoOperGov.RecebimentoPagamentoFornecimentoPosterior)]
         public void TipoQueVedaChave_RecusaChaveInformada(TipoOperGov tipo)
         {
@@ -41,8 +41,8 @@ namespace NFe.BLL.Testes
         }
 
         [Theory]
-        [InlineData(TipoOperGov.RecebimentoPagamentoFornecimentoRealizado)]
-        [InlineData(TipoOperGov.FornecimentoPagamentoRealizado)]
+        [InlineData(TipoOperGov.RecebimentoPagamento)]
+        [InlineData(TipoOperGov.FornecimentoPagamentoJaRealizado)]
         public void TipoQueExigeChave_RecusaSemChave(TipoOperGov tipo)
         {
             var erro = Assert.Throws<ArgumentException>(() => Grupo(tipo));
@@ -54,18 +54,18 @@ namespace NFe.BLL.Testes
         public void Tipo2_AceitaUmaChaveSo()
         {
             var erro = Assert.Throws<ArgumentException>(() =>
-                Grupo(TipoOperGov.RecebimentoPagamentoFornecimentoRealizado, Chave, OutraChave));
+                Grupo(TipoOperGov.RecebimentoPagamento, Chave, OutraChave));
 
             Assert.Contains("uma única chave", erro.Message);
 
-            var grupo = Grupo(TipoOperGov.RecebimentoPagamentoFornecimentoRealizado, Chave);
+            var grupo = Grupo(TipoOperGov.RecebimentoPagamento, Chave);
             Assert.Single(grupo.ChavesDocumentosAnteriores);
         }
 
         [Fact]
         public void Tipo3_AceitaVariasChaves()
         {
-            var grupo = Grupo(TipoOperGov.FornecimentoPagamentoRealizado, Chave, OutraChave);
+            var grupo = Grupo(TipoOperGov.FornecimentoPagamentoJaRealizado, Chave, OutraChave);
 
             Assert.Equal(2, grupo.ChavesDocumentosAnteriores.Count);
         }
@@ -76,7 +76,7 @@ namespace NFe.BLL.Testes
         public void ChaveFuraOPadrao_ERecusada(string chave)
         {
             var erro = Assert.Throws<ArgumentException>(() =>
-                Grupo(TipoOperGov.FornecimentoPagamentoRealizado, chave));
+                Grupo(TipoOperGov.FornecimentoPagamentoJaRealizado, chave));
 
             Assert.Contains("44 posições", erro.Message);
         }
@@ -88,7 +88,7 @@ namespace NFe.BLL.Testes
             const string chaveComDvErrado = "352601ABCDEF12345678550010000003511876888665";
 
             var erro = Assert.Throws<ArgumentException>(() =>
-                Grupo(TipoOperGov.FornecimentoPagamentoRealizado, chaveComDvErrado));
+                Grupo(TipoOperGov.FornecimentoPagamentoJaRealizado, chaveComDvErrado));
 
             Assert.Contains("Dígito verificador", erro.Message);
         }
@@ -98,7 +98,7 @@ namespace NFe.BLL.Testes
         {
             // refDFeAnt repetido no mesmo grupo nao tem sentido e a SEFAZ recusa.
             var erro = Assert.Throws<ArgumentException>(() =>
-                Grupo(TipoOperGov.FornecimentoPagamentoRealizado, Chave, Chave));
+                Grupo(TipoOperGov.FornecimentoPagamentoJaRealizado, Chave, Chave));
 
             Assert.Contains("repetida", erro.Message);
         }
@@ -113,7 +113,7 @@ namespace NFe.BLL.Testes
                 .ToArray();
 
             var erro = Assert.Throws<ArgumentException>(() =>
-                Grupo(TipoOperGov.FornecimentoPagamentoRealizado, chaves));
+                Grupo(TipoOperGov.FornecimentoPagamentoJaRealizado, chaves));
 
             Assert.Contains("no máximo 99", erro.Message);
         }
@@ -123,7 +123,7 @@ namespace NFe.BLL.Testes
         {
             // Campo de tela devolve o que o operador colou: espaco ao redor e minuscula
             // gerariam XML fora do padrao e DV errado.
-            var grupo = Grupo(TipoOperGov.FornecimentoPagamentoRealizado, "  " + Chave.ToLowerInvariant() + "  ");
+            var grupo = Grupo(TipoOperGov.FornecimentoPagamentoJaRealizado, "  " + Chave.ToLowerInvariant() + "  ");
 
             Assert.Equal(Chave, Assert.Single(grupo.ChavesDocumentosAnteriores));
         }
@@ -155,7 +155,7 @@ namespace NFe.BLL.Testes
         public void ChaveEmBranco_NaoConta()
         {
             // Campo de tela vazio nao pode virar chave: no tipo 1 isso seria rejeicao 1195.
-            var grupo = Grupo(TipoOperGov.FornecimentoPagamentoPosterior, "", "   ", null);
+            var grupo = Grupo(TipoOperGov.Fornecimento, "", "   ", null);
 
             Assert.Empty(grupo.ChavesDocumentosAnteriores);
         }
@@ -166,8 +166,16 @@ namespace NFe.BLL.Testes
             // TEnteGov tem 6 valores e TOperCompraGov tem 4 no DFeTiposBasicos_v1.00.xsd.
             Assert.Equal(6, Enum.GetValues(typeof(TipoEnteGov)).Length);
             Assert.Equal(4, Enum.GetValues(typeof(TipoOperGov)).Length);
-            Assert.Equal(6, (int)TipoEnteGov.ComiteGestorIBS);
-            Assert.Equal(3, (int)TipoOperGov.FornecimentoPagamentoRealizado);
+            Assert.Equal(6, (int)TipoEnteGov.ComiteGestorIbs);
+
+            // CADA membro preso ao seu numero: o nome dos membros 1, 2 e 3 ja mudou uma vez
+            // (merge do upstream em 30/12/2026), e e o NUMERO que a regra da BB05 usa - exige
+            // refDFeAnt no 2 e no 3, veda no 1 e no 4. Sem isto, rename que troque dois
+            // membros de lugar passa compilando e inverte a regra em producao.
+            Assert.Equal(1, (int)TipoOperGov.Fornecimento);
+            Assert.Equal(2, (int)TipoOperGov.RecebimentoPagamento);
+            Assert.Equal(3, (int)TipoOperGov.FornecimentoPagamentoJaRealizado);
+            Assert.Equal(4, (int)TipoOperGov.RecebimentoPagamentoFornecimentoPosterior);
         }
 
         /// <summary>
@@ -181,7 +189,7 @@ namespace NFe.BLL.Testes
             var erro = Assert.Throws<ArgumentException>(() => new CompraGovernamental(
                 tipoEnteGovernamental: (TipoEnteGov)0,
                 percentualRedutor: 30m,
-                tipoOperacaoGovernamental: TipoOperGov.FornecimentoPagamentoPosterior));
+                tipoOperacaoGovernamental: TipoOperGov.Fornecimento));
 
             Assert.Contains("1 a 6", erro.Message);
         }
@@ -206,7 +214,7 @@ namespace NFe.BLL.Testes
             var erro = Assert.Throws<ArgumentException>(() => new CompraGovernamental(
                 tipoEnteGovernamental: TipoEnteGov.Uniao,
                 percentualRedutor: percentualRedutor,
-                tipoOperacaoGovernamental: TipoOperGov.FornecimentoPagamentoPosterior));
+                tipoOperacaoGovernamental: TipoOperGov.Fornecimento));
 
             Assert.Contains("0 a 100", erro.Message);
         }
@@ -219,7 +227,7 @@ namespace NFe.BLL.Testes
         {
             var grupo = new CompraGovernamental(tipoEnteGovernamental: TipoEnteGov.Uniao,
                 percentualRedutor: percentualRedutor,
-                tipoOperacaoGovernamental: TipoOperGov.FornecimentoPagamentoPosterior);
+                tipoOperacaoGovernamental: TipoOperGov.Fornecimento);
 
             Assert.Equal(percentualRedutor, grupo.PercentualRedutor);
         }
@@ -270,7 +278,7 @@ namespace NFe.BLL.Testes
         [Fact]
         public void CompraGovernamentalComItemSemReducao_ERecusada()
         {
-            var nota = NotaCom(new gCompraGov { tpEnteGov = TipoEnteGov.Estado, pRedutor = 30m, tpOperGov = TipoOperGov.FornecimentoPagamentoPosterior },
+            var nota = NotaCom(new gCompraGov { tpEnteGov = TipoEnteGov.Estado, pRedutor = 30m, tpOperGov = TipoOperGov.Fornecimento },
                 ItemComGrupo(comReducao: false, comTributacaoGovernamental: true));
 
             var erro = Assert.Throws<ArgumentException>(() => DadosNFe.ConferirCoerenciaDaCompraGovernamental(nota));
@@ -282,7 +290,7 @@ namespace NFe.BLL.Testes
         [Fact]
         public void CompraGovernamentalComItemCompleto_EAceita()
         {
-            var nota = NotaCom(new gCompraGov { tpEnteGov = TipoEnteGov.Estado, pRedutor = 30m, tpOperGov = TipoOperGov.FornecimentoPagamentoPosterior },
+            var nota = NotaCom(new gCompraGov { tpEnteGov = TipoEnteGov.Estado, pRedutor = 30m, tpOperGov = TipoOperGov.Fornecimento },
                 ItemComGrupo(comReducao: true, comTributacaoGovernamental: true));
 
             DadosNFe.ConferirCoerenciaDaCompraGovernamental(nota);
